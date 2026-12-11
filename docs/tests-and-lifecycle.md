@@ -39,7 +39,11 @@ With the GitHub Action, set `run-tests` and set up your language before it, as y
           run-tests: true
 ```
 
-Elsewhere: `fixlock check --run-tests`, or `"tests": { "run": true }` in `.fixlock/config.json`. Only the tests of locks the change touches run, each once.
+Elsewhere: `fixlock check --run-tests`, or `"tests": { "run": true }` in `.fixlock/config.json`. Only the tests of locks the change touches (their lines, or their file: see below) run, each once.
+
+### Changes around a lock
+
+A change can switch a fix off without touching its lines: an early `return` above the guard, or the guard wrapped in `if (false)`. So when a pull request changes a locked fix's file, its linked test runs too, even if the locked lines are untouched. If it fails, the PR needs the lock owner's approval, like a change to the lines. Turn this off with `"tests": { "indirect": false }`.
 
 ### How tests are run
 
@@ -84,6 +88,17 @@ fixlock relock FIX-001 --lines 40-46 -m "guard moved into validate()"
 ```
 
 Without `--lines`, fixlock takes the lines between the first and last locked lines it can still find. If none are left, or they're now far apart, it asks for `--lines`. The old lines are kept in the lock's `history`.
+
+### Code moved to another file
+
+A refactor that moves a fix into another file doesn't lose its lock. When a PR removes a locked fix from its file and the same code turns up, unchanged, in another file the PR adds or edits, the check says so: *Moved, unchanged, to `src/money/guard.js` (lines 2-3)*, not *Removed*. The owner approves it as usual (or set [`matching.moves`](configuration.md) to `warn`), and the lock follows the code:
+
+```bash
+fixlock relock FIX-001                         # finds the code in its new file
+fixlock relock FIX-001 --file src/money/b.js   # when the same code is in several files
+```
+
+The lock's `history` keeps the file it came from. A fix that is moved and edited is reported as a change, like any other edit.
 
 ### Hand locks over
 

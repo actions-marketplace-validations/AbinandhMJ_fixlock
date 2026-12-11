@@ -6,6 +6,37 @@ All notable changes to fixlock. Format: [Keep a Changelog](https://keepachangelo
 
 _No changes yet._
 
+## [0.13.0] - 2026-12-09
+
+### Added
+
+- **Locks follow code moved to another file.** When a pull request moves a locked fix, unchanged, into another file it adds or edits, the check says where it went ("Moved, unchanged, to `src/money/guard.js` (lines 2-3)") instead of reporting it removed, in the CLI and the GitHub App. `fixlock relock` then makes the lock follow it, and keeps the old file in the lock's history; `--file <path>` picks one when the code is in several files. A move still needs the owner's approval by default, because moved code may no longer run; `"matching": { "moves": "warn" }` makes it a warning. A fix that is moved and edited is a change like any other.
+- **Emergency override.** Off unless the team turns it on (`"override": { "enabled": true }`, read from the base branch). A PR with the `fixlock-override` label and a `fixlock-override: <why>` line in its description passes, with a banner in the PR comment and check saying who used it and why, and an `overridden` alert. Changes to the locks themselves, the settings and the CI workflow can't be overridden. `"who": "leads"` limits it to leads. The GitHub App re-checks a PR when the label is added or removed.
+- **`onError`.** `"block"` (the CLI's default) or `"allow"`: whether a check that can't run fails the PR. The GitHub App, neutral on errors by default, fails with `"block"`.
+
+### Fixed
+
+- **New locks no longer show as changed straight away.** Locking a single line, or a few, could report the lock as changed with nothing edited. Three causes, all fixed: a nested template literal (`` `a ${b ? `c` : ''}` ``) made the rest of a JS/TS file read inside out; a line starting with an object key or type member (`enabled: true,`, `frames?: number`) read differently on its own than in the file; and in Python, a lock that left out a line holding only `)` stopped indentation from counting. Lines inside a comment or a multi-line string are now compared as text. The accuracy benchmark had been skipping these locks (102 of 866); it now includes every lock: false positives 0.7% (19 of 2,846 harmless edits, all on lines inside comments or strings), detection 99.9%.
+- **A missing base branch stops the check.** `fixlock check --base <ref>` with a base that isn't in the checkout (a shallow clone) used to compare the PR with its own locks and settings, which the PR can edit. It now stops with how to fix it.
+
+## [0.12.0] - 2026-12-02
+
+### Added
+
+- **Shell commands are checked too.** Claude Code's hook now judges the agent's shell commands as well as its edits, and Cursor's and Windsurf's shell hooks do more than before. A command that writes a locked file (`sed -i`, `>`, `tee`, `cp`/`mv`/`rm`, `git checkout <old> -- file`, `git revert` of the fix, a script one-liner) asks or is refused. Unlocking, `--no-verify`, `git commit -n`, `core.hooksPath`, deleting the git hooks, or writing the developer's OK file are refused. Existing Claude Code setups: run `fixlock setup claude` again to check shell commands.
+- **Indirect regressions.** When a pull request changes a locked fix's file, its linked test runs even if the locked lines are untouched (an early `return`, a guard wrapped in `if (false)`). A failing test needs the owner's approval. `"tests": { "indirect": false }` turns it off.
+- **Changes to the CI workflow that runs fixlock need a lead**, in the CLI check and the GitHub App.
+- **[Adversarial testing](https://abinandhmj.github.io/fixlock/adversarial)**: 36 ways an agent could try to get past fixlock, run against the real CLI and hooks on every change, with a published report that includes what still gets through.
+
+### Fixed
+
+- Cursor and Windsurf didn't check an agent's edits to files inside `.git` (the git hooks, the developer's `fixlock allow` file).
+
+## [0.11.1] - 2026-11-22
+
+### Fixed
+- **release:** SBOM step works without installed dev tools, and releases can be re-run
+
 ## [0.11.0] - 2026-11-22
 
 ### Added
